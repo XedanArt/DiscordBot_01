@@ -10,6 +10,7 @@ import dotenv from "dotenv";
 import fs from "fs";
 import path from "path";
 import { loadDataFiles } from "./utils/data";
+import { activeProviders } from "./utils/ai";
 
 dotenv.config();
 
@@ -20,9 +21,30 @@ let xpData: any = fs.existsSync(xpFile)
   ? JSON.parse(fs.readFileSync(xpFile, "utf8"))
   : {};
 
+// --- Persistance XP différée ---
+// On n'écrit plus le fichier JSON à chaque message (I/O disque inutile),
+// mais toutes les 30 s et proprement à l'arrêt du bot.
+const XP_FLUSH_INTERVAL_MS = 30_000;
+let xpDirty = false;
+
 function saveXP() {
-  fs.writeFileSync(xpFile, JSON.stringify(xpData, null, 2));
+  xpDirty = true;
 }
+
+function flushXP() {
+  if (!xpDirty) return;
+  try {
+    fs.writeFileSync(xpFile, JSON.stringify(xpData, null, 2));
+    xpDirty = false;
+  } catch (err) {
+    console.error("Échec de sauvegarde XP :", err);
+  }
+}
+
+setInterval(flushXP, XP_FLUSH_INTERVAL_MS).unref();
+process.on("SIGINT", () => { flushXP(); process.exit(0); });
+process.on("SIGTERM", () => { flushXP(); process.exit(0); });
+process.on("exit", flushXP);
 
 function getLevelFromXP(xp: number) {
   return Math.floor(0.1 * Math.sqrt(xp));
@@ -63,6 +85,7 @@ loadDataFiles();
 
 client.once("clientReady", () => {
   console.log(`Bot connecté en tant que ${client.user?.tag}`);
+  console.log(`Providers IA actifs : ${activeProviders().join(" → ") || "aucun"}`);
 });
 
 client.on("messageCreate", (message: Message) => {
