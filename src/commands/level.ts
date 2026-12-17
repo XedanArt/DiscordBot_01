@@ -2,6 +2,8 @@ import { Message } from "discord.js";
 
 export default {
   name: "level",
+  description: "Affiche ton niveau et ton XP",
+
   execute(message: Message, args: string[], xpData: any) {
     const userId = message.author.id;
 
@@ -12,7 +14,7 @@ export default {
     const { xp, level } = xpData[userId];
 
     message.reply(
-      ` **${message.author.username}**, tu es niveau **${level}** avec **${xp} XP**.`
+      `📊 **${message.author.username}**, tu es niveau **${level}** avec **${xp} XP**.`
     );
   }
 };

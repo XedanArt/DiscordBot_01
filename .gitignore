@@ -41,3 +41,7 @@ temp/
 
 # --- Optional: ignore XP file if tu veux le garder privé ---
 # xp.json
+
+# --- Données de runtime générées par le bot ---
+src/warnings.json
+src/reactionRoles.json

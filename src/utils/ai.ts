@@ -118,6 +118,62 @@ export async function askAI(options: AskOptions): Promise<AskResult> {
   throw lastError;
 }
 
+/**
+ * Version "streaming" : reçoit chaque fragment de réponse au fur et à mesure
+ * via `onDelta(accumulated)`. Même mécanique de fallback entre providers.
+ * Si un provider coupe en milieu de réponse, on conserve la partie reçue.
+ */
+export async function askAIStream(
+  options: AskOptions,
+  onDelta?: (accumulated: string) => void
+): Promise<AskResult> {
+  if (providers.length === 0) {
+    throw new Error("Aucun provider IA configuré (voir .env).");
+  }
+
+  let lastError: any;
+
+  for (const provider of providers) {
+    let acc = "";
+
+    try {
+      const stream: any = await provider.client.chat.completions.create({
+        model: provider.model,
+        messages: options.messages,
+        temperature: options.temperature ?? 0.7,
+        max_tokens: options.maxTokens ?? 2048,
+        stream: true
+      });
+
+      for await (const chunk of stream) {
+        const delta = chunk?.choices?.[0]?.delta?.content;
+        if (delta) {
+          acc += delta;
+          onDelta?.(acc);
+        }
+      }
+
+      if (!acc.trim()) {
+        throw new Error("Réponse vide du provider " + provider.name);
+      }
+
+      return { content: acc.trim(), provider: provider.name, model: provider.model };
+    } catch (err: any) {
+      lastError = err;
+
+      // On a déjà reçu une partie de la réponse : on la conserve.
+      if (acc.trim()) {
+        console.warn(`[${provider.name}] Stream interrompu, ${acc.length} caractères conservés.`);
+        return { content: acc.trim(), provider: provider.name, model: provider.model };
+      }
+
+      console.error(`[${provider.name}] Erreur stream (${err?.status ?? "?"}) : ${err?.message || err} — tentative du provider suivant…`);
+    }
+  }
+
+  throw lastError;
+}
+
 /** Noms des providers actifs, pour info/diagnostic. */
 export function activeProviders(): string[] {
   return providers.map(p => p.name);
