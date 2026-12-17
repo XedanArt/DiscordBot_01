@@ -33,7 +33,9 @@ function buildProvider(name: string, apiKey: string, baseURL?: string, model?: s
   const clients: Record<string, { url: string; defaultModel: string }> = {
     groq: {
       url: "https://api.groq.com/openai/v1",
-      defaultModel: "llama-3.3-70b-versatile"
+      // NB : Groq supprime régulièrement ses modèles. Vérifie le catalogue via
+      // GET /v1/models et ajuste GROQ_MODEL dans .env si un 404 apparaît.
+      defaultModel: "openai/gpt-oss-120b"
     },
     openrouter: {
       url: "https://openrouter.ai/api/v1",
